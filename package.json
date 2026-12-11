@@ -1,0 +1,13 @@
+{
+  "name": "black-hole-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time general-relativistic black hole simulator (Kerr null geodesics + thin-disk accretion + Hawking radiation) rendered with three.js.",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test js/tests/"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

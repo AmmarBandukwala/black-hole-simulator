@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Black Hole Simulator — General Relativity &amp; Quantum Mechanics</title>
+<meta name="description" content="A real-time general-relativistic black hole simulator: Kerr null geodesics, relativistic accretion disks and Hawking radiation, rendered with three.js." />
+
+<!--
+  Import map: the ONE dependency of this project is three.js, vendored locally in
+  ./vendor so the whole simulator runs offline with no build step and no package install.
+-->
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+
+<link rel="stylesheet" href="./styles/main.css" />
+<!-- Inline SVG favicon: a black hole with a bright rim. Data URI so there is no 404. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2305070c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ff9d5c' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23000'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+<!-- WebGL draws here. It fills the whole window; the UI floats on top of it. -->
+<canvas id="viewport"></canvas>
+
+<!-- ────────────────────────── Loading / error overlay ────────────────────────── -->
+<div id="boot" class="boot">
+  <div class="boot__inner">
+    <div class="boot__ring"></div>
+    <h1>Black&nbsp;Hole Simulator</h1>
+    <p id="boot-status">Solving Kerr null geodesics…</p>
+  </div>
+</div>
+
+<!-- ────────────────────────── Top bar: presets + title ────────────────────────── -->
+<header id="topbar" class="topbar">
+  <div class="brand">
+    <span class="brand__dot"></span>
+    <span class="brand__name">KERR</span>
+    <span class="brand__sub">general-relativistic ray tracer</span>
+  </div>
+  <nav id="presets" class="presets" aria-label="Object presets"></nav>
+  <button id="btn-help" class="ghost" type="button" title="How this works">About</button>
+</header>
+
+<!-- ────────────────────────── Left panel: physics readouts ────────────────────────── -->
+<aside id="readouts" class="readouts" aria-label="Derived physics"></aside>
+
+<!-- ────────────────────────── Right panel: controls (built by js/ui/controlPanel.js) ────────────────────────── -->
+<aside id="panel" class="panel" aria-label="Simulation controls">
+  <div class="panel__scroll" id="panel-scroll"></div>
+  <div class="panel__foot">
+    <button id="btn-reset" class="ghost" type="button" title="Return the camera to its default framing">Reset view</button>
+    <button id="btn-panel" class="ghost" type="button" aria-expanded="true" title="Hide panel (H)">Hide</button>
+  </div>
+</aside>
+
+<!-- ────────────────────────── Bottom-left: live telemetry ────────────────────────── -->
+<div id="telemetry" class="telemetry" aria-label="Render telemetry"></div>
+
+<div id="hint" class="hint">drag to orbit &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; <kbd>H</kbd> panel &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>L</kbd> lensing</div>
+
+<!-- ────────────────────────── About sheet ────────────────────────── -->
+<dialog id="help" class="help">
+  <div class="help__body">
+    <h2>What you are looking at</h2>
+    <p>
+      Every pixel of this image is the answer to a physics question. For each pixel the simulator fires a
+      photon backwards from your eye and integrates its <b>null geodesic</b> through the Kerr spacetime of a
+      rotating black hole until it either falls through the horizon or escapes to the distant sky. There is no
+      lensing filter, no baked distortion and no fake gradient: the shadow, the bright ring around it and the
+      arc of disk that appears above the hole are all consequences of the same integrated trajectory.
+    </p>
+
+    <h3>General relativity</h3>
+    <p>
+      Motion follows Carter's separated form of the geodesic equation, which works because Kerr spacetime is
+      integrable: energy <i>E</i>, axial angular momentum <i>L<sub>z</sub></i> and the Carter constant <i>Q</i>
+      are all conserved. The equations are advanced with a fourth-order Runge–Kutta integrator using an adaptive
+      step, and the disk is sampled every time a ray crosses the equatorial plane.
+    </p>
+
+    <h3>Where the disk light comes from</h3>
+    <p>
+      The disk temperature is the Novikov–Thorne thin-disk profile,
+      <i>T</i>⁴ ∝ <i>r</i>⁻³(1 − √(<i>r</i><sub>in</sub>/<i>r</i>)), starting at the innermost stable circular
+      orbit. Each crossing is shifted by the exact relativistic factor
+      <i>g</i> = <i>E</i>/[<i>u</i><sup>t</sup>(<i>E</i> − Ω<i>L<sub>z</sub>)], which contains gravitational
+      redshift and orbital Doppler boost in one expression. Brightness then goes as <i>g</i>⁴, which is why one
+      side of the disk is dramatically brighter than the other.
+    </p>
+
+    <h3>Quantum mechanics</h3>
+    <p>
+      Disk colour is not an artistic gradient: it is Planck's law integrated against the measured CIE 1931
+      colour-matching functions of the human eye, evaluated at the <i>redshifted</i> temperature, and baked into
+      a lookup table at start-up. The left panel also shows the genuinely quantum side of black holes — Hawking
+      temperature, Bekenstein–Hawking entropy and the evaporation lifetime. For any astrophysical mass the
+      Hawking temperature is around 10⁻⁸ K, roughly fifteen orders of magnitude colder than the disk, which is
+      precisely why Hawking radiation has never been observed.
+    </p>
+
+    <h3>Try this</h3>
+    <ul>
+      <li>Switch <b>Curved spacetime</b> off. The ring, the arc and the beaming all vanish: that is general relativity, isolated.</li>
+      <li>Drag <b>Spin a*</b> from 0 to 0.998 and watch the shadow turn D-shaped and shift sideways.</li>
+      <li>Set the inclination near 90° to see the disk edge-on, with its far side lensed into a complete arc overhead.</li>
+      <li>Push the mass down to 10¹² kg to meet a primordial hole whose own radiation would matter.</li>
+    </ul>
+
+    <h3>Where the model stops</h3>
+    <p>
+      A thin, optically-thick Shakura–Sunyaev disk is a good model for a bright quasar and a poor one for M87*,
+      whose flow is radiatively inefficient. Radiative transfer, magnetic fields, disk self-gravity and the
+      back-reaction of accretion on the geometry are all neglected. Hawking radiation is far too faint to draw.
+      What is exact here is the geometry and the ray tracing; the emission model is the honest approximation.
+    </p>
+
+    <button class="ghost" data-close type="button">Close</button>
+  </div>
+</dialog>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
